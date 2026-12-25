@@ -1,17 +1,6 @@
 # Anbernic Allwinner H700
 
-## Choose the image by RAM type
-
-Download the ARM64 image for your handheld's memory from the [release](https://github.com/bjarneo/romakase/releases/latest). The same model can ship with different memory chips. A panel revision does not identify the RAM.
-
-| RAM | Image | Default board in the release |
-|---|---|---|
-| LPDDR4 | `romakase-h700.img.zst` | `rg35xx-pro` |
-| LPDDR3 | `romakase-h700-lpddr3.img.zst` | `rg40xx-v-v2` |
-
-Both images include the device trees below. [Flash the image](#flash-and-select-your-board-dtb) and select the board for your **model and panel** if it differs from the default. For example, an LPDDR3 RG40XX V with the v2 panel needs no extra step.
-
-The bootloader initializes RAM before it reads `dtb.img`. Changing that file cannot switch RAM types. Both images use the same OS updates, which preserve the bootloader and device tree.
+RomakaseOS includes an ARM64 (`aarch64`) build pipeline for Anbernic handhelds that use the Allwinner H700 SoC.
 
 ## Supported models
 
@@ -43,11 +32,13 @@ Each model uses a specific device tree blob in `config/h700/boards.tsv`.
 
 You need an x86_64 computer with Docker or Podman and `linux/arm64` emulation. An `aarch64` computer works too when it can run `linux/amd64` containers, because the kernel compiles in an x86_64 container.
 
-1. Set the RAM type and board ID independently. Local builds default to `lpddr4` and `rg35xx-plus`. For example:
+1. Run the build script with your board ID:
 
 ```sh
-H700_RAM=lpddr3 H700_BOARD=rg40xx-v-v2 ./scripts/build-h700.sh
+H700_BOARD=rg35xx-h ./scripts/build-h700.sh
 ```
+
+For the alternate image, add `H700_RAM=lpddr3` before the command. This adds `-lpddr3` before `.bin` and `.img` in the filenames below.
 
 The first run compiles Linux 7.2, the device trees, Trusted Firmware-A and U-Boot from source. The result stays in `out/h700/kernel/`, and later runs use it again. [`kernel/h700/README.md`](../kernel/h700/README.md) lists the patches, their origin and their licences.
 
@@ -71,15 +62,15 @@ The script compiles Mesa with only the Panfrost driver and without LLVM. The pac
 H700_BOARD=rg40xx-h H700_KERNEL_DIR=/path/to/h700-kernel ./scripts/build-h700.sh
 ```
 
-`H700_KERNEL_DIR` must contain `Image`, the selected board's file in `dtbs/`, and `lib/modules/<version>/`. Unless you set `UBOOT_BIN`, it also needs `u-boot-sunxi-with-spl.bin` for LPDDR4 or `u-boot-sunxi-with-spl-lpddr3.bin` for LPDDR3. The folder `lib/firmware/` is optional. `scripts/build-h700.sh` puts `lib/firmware/panels/*.panel` and `lib/firmware/rtw88/rtw8821c_fw.bin` into `initramfs-romakase.img`, so built-in display and Wi-Fi drivers find them.
+`H700_KERNEL_DIR` must contain `Image`, `dtbs/*.dtb`, `lib/modules/<version>/` and `u-boot-sunxi-with-spl.bin`. The folder `lib/firmware/` is optional. `scripts/build-h700.sh` puts `lib/firmware/panels/*.panel` and `lib/firmware/rtw88/rtw8821c_fw.bin` into `initramfs-romakase.img`, so built-in display and Wi-Fi drivers find them.
 
-5. To supply your own bootloader, set `UBOOT_BIN` to a binary built for the selected RAM type:
+5. To use another `u-boot-sunxi-with-spl.bin`, pass `UBOOT_BIN`:
 
 ```sh
 UBOOT_BIN=/path/to/u-boot-sunxi-with-spl.bin ./scripts/build-h700.sh
 ```
 
-The build writes these outputs (LPDDR3 adds `-lpddr3` before `.bin` and `.img`):
+The build writes these outputs:
 
 - `out/h700/kernel/`
 - `out/h700/u-boot-sunxi-with-spl.bin`
@@ -105,15 +96,17 @@ The script checks that Arch Linux ARM signed each package, then writes the lock.
 
 ### Release builds
 
-`.github/workflows/release.yml` builds a release when you push a `v*` tag or start the workflow by hand. It builds the PC image and the H700 kernel on `ubuntu-latest`, and both H700 images on `ubuntu-24.04-arm`. After the first image, `H700_RAM=lpddr3 H700_BOARD=rg40xx-v-v2 ./scripts/build-h700.sh uboot repack` reuses the same root filesystem and update bundle.
+`.github/workflows/release.yml` builds a release when you push a `v*` tag or start the workflow by hand. It builds the PC image and the H700 kernel on `ubuntu-latest`, and the H700 image on `ubuntu-24.04-arm`.
 
 ## Flash and select your board DTB
 
-1. Decompress and write your chosen image to the TF1 microSD card. This example uses LPDDR3. For LPDDR4, omit `-lpddr3` in both commands.
+Find your model in the [table above](#supported-models). If you are unsure which panel you have, try the first entry for your model. Start with `romakase-h700.img.zst` from the [latest release](https://github.com/bjarneo/romakase/releases/latest). It is set up for the RG35XX Pro. For other models, select your board in step 2.
+
+1. Decompress and write the image to your TF1 microSD card:
 
 ```sh
-zstd -d out/h700/romakase-h700-lpddr3.img.zst
-sudo dd if=out/h700/romakase-h700-lpddr3.img of=/dev/sdX bs=4M conv=fsync status=progress
+zstd -d out/h700/romakase-h700.img.zst
+sudo dd if=out/h700/romakase-h700.img of=/dev/sdX bs=4M conv=fsync status=progress
 ```
 
 2. To change the active board DTB before or after flashing, run `scripts/select-h700-board.sh`:
@@ -129,7 +122,8 @@ You can also patch `dtb.img` directly inside the `.img` file without mounting it
 ./scripts/select-h700-board.sh rg35xx-sp out/h700/romakase-h700.img
 ```
 
-If you hear music but see a black or garbled screen, shut down and try the other panel entry for your model, if listed. If the handheld does not start at all, check the TF1 slot, card and RAM type before changing the panel.
+- **Music but no picture, or a garbled screen?** Hold Power for 10 seconds to shut down. Try the other panel entry for your model, if listed. You do not need to flash the card again.
+- **No light or sound?** Check that the card is in TF1. Some units of the same model use different memory. Try flashing `romakase-h700-lpddr3.img.zst` instead. It is set up for the RG40XX V v2 panel. For other models or panels, repeat step 2.
 
 ## Connect over Wi-Fi
 

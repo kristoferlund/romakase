@@ -2,18 +2,32 @@
 import Base from '../../../layouts/Base.astro';
 import Logo from '../../../components/Logo.astro';
 import Shell from '../../../components/Shell.astro';
-import boardTable from '../../../../../config/h700/boards.tsv?raw';
 
 const base = import.meta.env.BASE_URL.replace(/\/?$/, '/');
 const repo = 'https://github.com/bjarneo/romakase';
 const x = 'https://x.com/iamdothash';
 
-const boards = boardTable.split(/\r?\n/)
-  .filter(line => line && !line.startsWith('#'))
-  .map(line => {
-    const [id, dtb, aspect, resolution, model] = line.split('\t');
-    return { id, dtb, model, screen: `${aspect} · ${resolution.replace('x', '×')}` };
-  });
+const boards = [
+  { id: 'rg35xx-plus', model: 'Anbernic RG35XX Plus', screen: '4:3 · 640×480', dtb: 'sun50i-h700-anbernic-rg35xx-plus.dtb' },
+  { id: 'rg35xx-plus-rev6', model: 'Anbernic RG35XX Plus rev6 panel', screen: '4:3 · 640×480', dtb: 'sun50i-h700-anbernic-rg35xx-plus-rev6-panel.dtb' },
+  { id: 'rg35xx-h', model: 'Anbernic RG35XX H', screen: '4:3 · 640×480', dtb: 'sun50i-h700-anbernic-rg35xx-h.dtb' },
+  { id: 'rg35xx-h-rev6', model: 'Anbernic RG35XX H rev6 panel', screen: '4:3 · 640×480', dtb: 'sun50i-h700-anbernic-rg35xx-h-rev6-panel.dtb' },
+  { id: 'rg35xx-sp', model: 'Anbernic RG35XX SP', screen: '4:3 · 640×480', dtb: 'sun50i-h700-anbernic-rg35xx-sp.dtb' },
+  { id: 'rg35xx-sp-v2', model: 'Anbernic RG35XX SP v2 panel', screen: '4:3 · 640×480', dtb: 'sun50i-h700-anbernic-rg35xx-sp-v2-panel.dtb' },
+  { id: 'rg35xx-2024', model: 'Anbernic RG35XX 2024', screen: '4:3 · 640×480', dtb: 'sun50i-h700-anbernic-rg35xx-2024.dtb' },
+  { id: 'rg35xx-2024-rev6', model: 'Anbernic RG35XX 2024 rev6 panel', screen: '4:3 · 640×480', dtb: 'sun50i-h700-anbernic-rg35xx-2024-rev6-panel.dtb' },
+  { id: 'rg35xx-pro', model: 'Anbernic RG35XX Pro', screen: '4:3 · 640×480', dtb: 'sun50i-h700-anbernic-rg35xx-pro.dtb' },
+  { id: 'rg40xx-h', model: 'Anbernic RG40XX H', screen: '4:3 · 640×480', dtb: 'sun50i-h700-anbernic-rg40xx-h.dtb' },
+  { id: 'rg40xx-h-v2', model: 'Anbernic RG40XX H v2 panel', screen: '4:3 · 640×480', dtb: 'sun50i-h700-anbernic-rg40xx-h-v2-panel.dtb' },
+  { id: 'rg40xx-v', model: 'Anbernic RG40XX V', screen: '4:3 · 640×480', dtb: 'sun50i-h700-anbernic-rg40xx-v.dtb' },
+  { id: 'rg40xx-v-v2', model: 'Anbernic RG40XX V v2 panel', screen: '4:3 · 640×480', dtb: 'sun50i-h700-anbernic-rg40xx-v-v2-panel.dtb' },
+  { id: 'rg28xx', model: 'Anbernic RG28XX', screen: '4:3 · 640×480', dtb: 'sun50i-h700-anbernic-rg28xx.dtb' },
+  { id: 'rg34xx', model: 'Anbernic RG34XX', screen: '3:2 · 720×480', dtb: 'sun50i-h700-anbernic-rg34xx.dtb' },
+  { id: 'rg34xx-sp', model: 'Anbernic RG34XX SP', screen: '3:2 · 720×480', dtb: 'sun50i-h700-anbernic-rg34xx-sp.dtb' },
+  { id: 'rg34xx-sp-v2', model: 'Anbernic RG34XX SP v2 panel', screen: '3:2 · 720×480', dtb: 'sun50i-h700-anbernic-rg34xx-sp-v2-panel.dtb' },
+  { id: 'rg-sp', model: 'Anbernic RG SP', screen: '3:2 · 720×480', dtb: 'sun50i-h700-anbernic-rg-sp.dtb' },
+  { id: 'rgcubexx', model: 'Anbernic RG CubeXX', screen: '1:1 · 720×720', dtb: 'sun50i-h700-anbernic-rgcubexx.dtb' },
+];
 ---
 <Base
   title="Anbernic Allwinner H700 — RomakaseOS Docs"
@@ -35,8 +49,8 @@ const boards = boardTable.split(/\r?\n/)
     <header class="doc-hero">
       <h1>Anbernic Allwinner H700</h1>
       <p class="doc-lede">
-        Choose the microSD image by RAM type, then select the board for your model and screen.
-        The same model can ship with different memory chips. The panel revision does not identify the RAM.
+        Use the ARM64 microSD image for the RG35XX Pro and other supported H700 models. Check your board ID and panel revision before you build.
+        The PC image cannot boot on these devices.
       </p>
       <figure style="max-width:640px;margin-block:2rem">
         <img src={`${base}shots/handheld.webp`} alt="Omarchy Dash selected in the native launcher" width="640" height="480" />
@@ -54,16 +68,6 @@ const boards = boardTable.split(/\r?\n/)
 
     <section id="models" class="doc-sec" aria-labelledby="models-h">
       <h2 id="models-h">Supported models</h2>
-      <p>Choose an image from the <a href={`${repo}/releases/latest`}>latest release</a>:</p>
-      <ul class="doc-list">
-        <li><strong>LPDDR4:</strong> <code class="ic">romakase-h700.img.zst</code> defaults to <code class="ic">rg35xx-pro</code>.</li>
-        <li><strong>LPDDR3:</strong> <code class="ic">romakase-h700-lpddr3.img.zst</code> defaults to <code class="ic">rg40xx-v-v2</code>.</li>
-      </ul>
-      <p>
-        Both images include all boards below. If the default matches your model and panel, just flash the image.
-        The bootloader sets up RAM before reading <code class="ic">dtb.img</code>. Changing this file cannot switch RAM types.
-        OS updates keep your bootloader and selected panel.
-      </p>
       <p>
         Each model uses a specific device tree blob listed in <code class="ic">config/h700/boards.tsv</code>.
         Pass any board ID below to <code class="ic">H700_BOARD</code> or <code class="ic">scripts/select-h700-board.sh</code>.
@@ -100,14 +104,15 @@ const boards = boardTable.split(/\r?\n/)
       </p>
 
       <h3>1. Build with your board ID</h3>
-      <p>Local builds default to <code class="ic">lpddr4</code> and <code class="ic">rg35xx-plus</code>. Set each option independently, as in this LPDDR3 example:</p>
+      <p>This example targets the RG35XX Pro. For another model, replace <code class="ic">rg35xx-pro</code> with its board ID.</p>
       <Shell
         label="Build H700 image"
         lines={[
           'git clone https://github.com/bjarneo/romakase && cd romakase',
-          'H700_RAM=lpddr3 H700_BOARD=rg40xx-v-v2 ./scripts/build-h700.sh',
+          'H700_BOARD=rg35xx-pro ./scripts/build-h700.sh',
         ]}
       />
+      <p>For the alternate image, add <code class="ic">H700_RAM=lpddr3</code> before the command. This adds <code class="ic">-lpddr3</code> before <code class="ic">.bin</code> and <code class="ic">.img</code> in the filenames below.</p>
 
       <p>
         The first run compiles Linux 7.2, the device trees, Trusted Firmware-A and U-Boot from source.
@@ -118,9 +123,7 @@ const boards = boardTable.split(/\r?\n/)
       <h3>2. Optional custom H700 kernel</h3>
       <p>
         To use another kernel, pass <code class="ic">H700_KERNEL_DIR</code>. The directory must contain
-        <code class="ic">Image</code>, the selected DTB under <code class="ic">dtbs/</code> and <code class="ic">lib/modules/&lt;version&gt;/</code>.
-        Unless you set <code class="ic">UBOOT_BIN</code>, include <code class="ic">u-boot-sunxi-with-spl.bin</code> for LPDDR4
-        or <code class="ic">u-boot-sunxi-with-spl-lpddr3.bin</code> for LPDDR3.
+        <code class="ic">Image</code>, <code class="ic">dtbs/*.dtb</code>, <code class="ic">lib/modules/&lt;version&gt;/</code> and <code class="ic">u-boot-sunxi-with-spl.bin</code>.
       </p>
       <Shell
         label="Build with custom kernel"
@@ -138,7 +141,7 @@ const boards = boardTable.split(/\r?\n/)
         ]}
       />
 
-      <p>The build writes these outputs under <code class="ic">out/h700/</code>. LPDDR3 adds <code class="ic">-lpddr3</code> before <code class="ic">.bin</code> and <code class="ic">.img</code>:</p>
+      <p>The build writes these outputs under <code class="ic">out/h700/</code>:</p>
       <ul class="doc-list">
         <li><code class="ic">out/h700/u-boot-sunxi-with-spl.bin</code>: U-Boot with SPL and TF-A BL31 for <code class="ic">sun50i_h616</code></li>
         <li><code class="ic">out/h700/romakase-h700.sfs</code>: read-only SquashFS root filesystem</li>
@@ -149,12 +152,17 @@ const boards = boardTable.split(/\r?\n/)
 
     <section id="flash" class="doc-sec" aria-labelledby="flash-h">
       <h2 id="flash-h">Flash and select your board DTB</h2>
-      <p>Decompress the image and write it to your TF1 microSD card. This example uses LPDDR3. For LPDDR4, omit <code class="ic">-lpddr3</code> in both commands.</p>
+      <p>
+        Find your model in the <a href="#models">table above</a>. If you are unsure which panel you have, try the first entry for your model.
+        Start with <code class="ic">romakase-h700.img.zst</code> from the <a href={`${repo}/releases/latest`}>latest release</a>.
+        It is set up for the RG35XX Pro. For other models, select your board after flashing.
+      </p>
+      <p>Decompress the image and write it to your TF1 microSD card.</p>
       <Shell
         label="Flash SD card"
         lines={[
-          'zstd -d out/h700/romakase-h700-lpddr3.img.zst',
-          'sudo dd if=out/h700/romakase-h700-lpddr3.img of=/dev/sdX bs=4M conv=fsync status=progress',
+          'zstd -d out/h700/romakase-h700.img.zst',
+          'sudo dd if=out/h700/romakase-h700.img of=/dev/sdX bs=4M conv=fsync status=progress',
         ]}
       />
       <p class="doc-warn" role="note">
@@ -170,13 +178,13 @@ const boards = boardTable.split(/\r?\n/)
         lines={[
           './scripts/select-h700-board.sh --list',
           './scripts/select-h700-board.sh rg35xx-h /run/media/$USER/ROMAKASE',
-          './scripts/select-h700-board.sh rg40xx-h-v2 out/h700/romakase-h700-lpddr3.img',
+          './scripts/select-h700-board.sh rg35xx-sp out/h700/romakase-h700.img',
         ]}
       />
-      <p>
-        If you hear music but see a black or garbled screen, shut down and try the other panel entry for your model, if listed.
-        If the handheld does not start at all, check the TF1 slot, card and RAM type first.
-      </p>
+      <ul class="doc-list">
+        <li><strong>Music but no picture, or a garbled screen?</strong> Hold Power for 10 seconds to shut down. Try the other panel entry for your model, if listed. You do not need to flash the card again.</li>
+        <li><strong>No light or sound?</strong> Check that the card is in TF1. Some units of the same model use different memory. Try flashing <code class="ic">romakase-h700-lpddr3.img.zst</code> instead. It is set up for the RG40XX V v2 panel. For other models or panels, select your board again.</li>
+      </ul>
     </section>
 
     <section id="connect" class="doc-sec" aria-labelledby="connect-h">
