@@ -1,0 +1,11 @@
+Do not let U-Boot proper reset SPL's LPDDR3 voltage to the LPDDR4 value.
+Use the same range as Linux for this shared device tree.
+
+--- a/dts/upstream/src/arm64/allwinner/sun50i-h700-anbernic-rg35xx-2024.dts
++++ b/dts/upstream/src/arm64/allwinner/sun50i-h700-anbernic-rg35xx-2024.dts
+@@ -275,2 +275,3 @@
+-				regulator-max-microvolt = <1100000>;
+-				regulator-name = "vdd-dram";
++				/* SPL selects 1.1 V for LPDDR4 or 1.2 V for LPDDR3. */
++				regulator-max-microvolt = <1200000>;
++				regulator-name = "vdd-dram";

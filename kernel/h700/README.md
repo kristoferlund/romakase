@@ -18,7 +18,8 @@ snapshot date of `config/pacman.conf`. The result is in `out/h700/kernel/`:
 | `dtbs/` | one device tree for each board in `config/h700/boards.tsv` |
 | `lib/modules/` | the modules and the joypad driver |
 | `lib/firmware/` | the files that are also built into `Image` |
-| `u-boot-sunxi-with-spl.bin` | U-Boot 2026.01 with Trusted Firmware-A 2.12.0 |
+| `u-boot-sunxi-with-spl.bin` | LPDDR4 U-Boot 2026.01 with Trusted Firmware-A 2.12.0 |
+| `u-boot-sunxi-with-spl-lpddr3.bin` | LPDDR3 U-Boot with the same Trusted Firmware-A |
 | `kernel.config` | the complete kernel configuration |
 
 The script does nothing when no input changed. `./scripts/build-h700.sh` runs
@@ -36,7 +37,7 @@ have no changes, except where the table says so.
 | `dts/` | `devices/H700/linux/dts/` |
 | `patches/linux/1-mainline/` | `packages/linux/patches/mainline/` |
 | `patches/linux/2-7.2/` | `packages/linux/patches/7.2/`, only the patch for the initramfs message |
-| `patches/linux/3-h700/` | `devices/H700/patches/linux/` |
+| `patches/linux/3-h700/` except `0902` | `devices/H700/patches/linux/` |
 | `patches/tf-a/` | `packages/tools/atf/patches/H700/`, without the patch for the ROCKNIX compiler setup |
 | `patches/u-boot/0001`, `0002` | `devices/H700/packages/u-boot-DDR3/patches/` |
 | `u-boot/` | `devices/H700/packages/u-boot-DDR3/` and `u-boot-DDR4/` |
@@ -45,12 +46,14 @@ have no changes, except where the table says so.
 The other patches for Linux 7.2 in ROCKNIX change only Qualcomm drivers and
 `tools/perf`. The H700 configuration contains none of them.
 
-RomakaseOS adds 2 files:
+RomakaseOS adds:
 
 - `config.romakase` changes the configuration. The script merges it last, and
   stops when the final configuration does not contain one of its lines.
 - `patches/u-boot/0003-pylibfdt-use-the-python-3-names.patch` lets U-Boot compile with
   SWIG 4.4.
+- The `0902` Linux and `0004` U-Boot patches allow the shared device trees to
+  preserve the RAM voltage set by SPL: 1.1 V for LPDDR4 or 1.2 V for LPDDR3.
 
 `sources.tsv` lists every download with its SHA-256 value and address.
 

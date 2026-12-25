@@ -12,7 +12,7 @@ on:
         default: ''
         type: string
       h700_board:
-        description: 'Default board DTB for the Anbernic H700 image'
+        description: 'Default board DTB for the LPDDR4 image (the LPDDR3 image uses RG40XX V v2)'
         required: false
         default: 'rg35xx-pro'
         type: string
@@ -113,7 +113,7 @@ jobs:
         uses: actions/cache@v4
         with:
           path: h700-kernel.tar.zst
-          key: h700-kernel-${{ hashFiles('kernel/h700/**', 'scripts/build-h700-kernel.sh', 'config/pacman.conf') }}
+          key: h700-kernel-${{ hashFiles('kernel/h700/**', 'scripts/build-h700-kernel.sh', 'config/h700/boards.tsv', 'config/pacman.conf') }}
 
       - name: Build the kernel, the device trees and U-Boot
         if: steps.kernel.outputs.cache-hit != 'true'
@@ -217,6 +217,15 @@ jobs:
           (cd out/h700 && sha256sum -c romakase-h700.img.zst.sha256)
           (cd out/h700/update && sha256sum -c SHA256SUMS)
 
+      - name: Assemble the LPDDR3 image from the same H700 update bundle
+        env:
+          H700_BOARD: rg40xx-v-v2
+          H700_RAM: lpddr3
+        run: |
+          ./scripts/build-h700.sh uboot repack
+          rm -f out/h700/romakase-h700-lpddr3.img
+          (cd out/h700 && sha256sum -c romakase-h700-lpddr3.img.zst.sha256)
+
       - name: Upload H700 release artifacts
         uses: actions/upload-artifact@v4
         with:
@@ -225,6 +234,8 @@ jobs:
           path: |
             out/h700/romakase-h700.img.zst
             out/h700/romakase-h700.img.zst.sha256
+            out/h700/romakase-h700-lpddr3.img.zst
+            out/h700/romakase-h700-lpddr3.img.zst.sha256
             out/h700/update/Image
             out/h700/update/initramfs-romakase.img
             out/h700/update/romakase.sfs
@@ -284,7 +295,7 @@ jobs:
           (cd dist/x86_64 && sha256sum -c romakase-x86_64.img.zst.sha256)
           (cd dist/x86_64/update && sha256sum -c SHA256SUMS)
           (cd dist/iso && sha256sum -c romakase-installer-x86_64.iso.sha256)
-          (cd dist/h700 && sha256sum -c romakase-h700.img.zst.sha256)
+          (cd dist/h700 && sha256sum -c romakase-h700.img.zst.sha256 romakase-h700-lpddr3.img.zst.sha256)
           (cd dist/h700/update && sha256sum -c SHA256SUMS)
 
           # The updater downloads single files. The archive is for a manual update.
@@ -301,6 +312,8 @@ jobs:
             dist/iso/romakase-installer-x86_64.iso.sha256
             dist/h700/romakase-h700.img.zst
             dist/h700/romakase-h700.img.zst.sha256
+            dist/h700/romakase-h700-lpddr3.img.zst
+            dist/h700/romakase-h700-lpddr3.img.zst.sha256
             dist/h700/romakase-h700-update.tar.zst
             dist/h700/romakase-h700-update.tar.zst.sha256
             dist/h700/h700-Image

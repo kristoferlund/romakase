@@ -10,8 +10,12 @@ rg35xx-2024	sun50i-h700-anbernic-rg35xx-2024.dtb	4:3	640x480	Anbernic RG35XX 202
 rg35xx-2024-rev6	sun50i-h700-anbernic-rg35xx-2024-rev6-panel.dtb	4:3	640x480	Anbernic RG35XX 2024 (rev6 panel)
 rg35xx-pro	sun50i-h700-anbernic-rg35xx-pro.dtb	4:3	640x480	Anbernic RG35XX Pro
 rg40xx-h	sun50i-h700-anbernic-rg40xx-h.dtb	4:3	640x480	Anbernic RG40XX H
+rg40xx-h-v2	sun50i-h700-anbernic-rg40xx-h-v2-panel.dtb	4:3	640x480	Anbernic RG40XX H (v2 panel)
 rg40xx-v	sun50i-h700-anbernic-rg40xx-v.dtb	4:3	640x480	Anbernic RG40XX V
+rg40xx-v-v2	sun50i-h700-anbernic-rg40xx-v-v2-panel.dtb	4:3	640x480	Anbernic RG40XX V (v2 panel)
 rg28xx	sun50i-h700-anbernic-rg28xx.dtb	4:3	640x480	Anbernic RG28XX
 rg34xx	sun50i-h700-anbernic-rg34xx.dtb	3:2	720x480	Anbernic RG34XX
 rg34xx-sp	sun50i-h700-anbernic-rg34xx-sp.dtb	3:2	720x480	Anbernic RG34XX SP
+rg34xx-sp-v2	sun50i-h700-anbernic-rg34xx-sp-v2-panel.dtb	3:2	720x480	Anbernic RG34XX SP (v2 panel)
+rg-sp	sun50i-h700-anbernic-rg-sp.dtb	3:2	720x480	Anbernic RG SP
 rgcubexx	sun50i-h700-anbernic-rgcubexx.dtb	1:1	720x720	Anbernic RG CubeXX

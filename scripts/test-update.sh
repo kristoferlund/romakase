@@ -8,7 +8,7 @@
 set -euo pipefail
 source "$(dirname "${BASH_SOURCE[0]}")/test-lib.sh"
 
-pacman -Sy --noconfirm --needed openssh dosfstools python >/dev/null 2>&1
+pacman -Sy --noconfirm --needed openssh dosfstools mtools python >/dev/null 2>&1
 
 BOOT=/run/romakase/boot
 
@@ -35,15 +35,35 @@ release() { # version, target, date
   printf 'ROMAKASE_VERSION=%s\nROMAKASE_TARGET=%s\nROMAKASE_BUILD_DATE=%s\n' "$1" "$2" "$3"
 }
 reset_device() {
+  local target="${1:-x86_64}" kernel=vmlinuz-linux
   mountpoint -q "$BOOT" && umount "$BOOT"
   truncate -s 0 /boot.img
   truncate -s 48M /boot.img
   mkfs.fat -F 32 -n ROMAKASE /boot.img >/dev/null 2>&1
   mount -o loop,rw /boot.img "$BOOT"
-  mkdir -p "$BOOT/loader/entries"
-  echo 'options quiet' >"$BOOT/loader/entries/romakase.conf"
-  for f in vmlinuz-linux initramfs-romakase.img romakase.sfs; do echo "old $f" >"$BOOT/$f"; done
-  release v1.0.0 x86_64 2026-01-01T00:00:00Z | tee "$BOOT/romakase-release" >/etc/romakase-release
+  if [[ "$target" == h700 ]]; then
+    kernel=Image
+    mkdir -p "$BOOT/extlinux" "$BOOT/dtbs"
+    echo "default panel" >"$BOOT/dtb.img"
+    echo "RG40XX V v2 panel" >"$BOOT/dtbs/sun50i-h700-anbernic-rg40xx-v-v2-panel.dtb"
+    cat >"$BOOT/extlinux/extlinux.conf" <<'EOF'
+LABEL romakase
+  LINUX /Image
+  INITRD /initramfs-romakase.img
+  FDT /dtb.img
+  APPEND quiet nowatchdog
+EOF
+    # Select a panel in a raw image before using its FAT partition for the update.
+    umount "$BOOT"
+    dd if=/boot.img of=/handheld.img bs=1M seek=4 status=none
+    /src/scripts/select-h700-board.sh rg40xx-v-v2 /handheld.img </dev/null
+    mount -o loop,rw,offset=4194304 /handheld.img "$BOOT"
+  else
+    mkdir -p "$BOOT/loader/entries"
+    echo 'options quiet' >"$BOOT/loader/entries/romakase.conf"
+  fi
+  for f in "$kernel" initramfs-romakase.img romakase.sfs; do echo "old $f" >"$BOOT/$f"; done
+  release v1.0.0 "$target" 2026-01-01T00:00:00Z | tee "$BOOT/romakase-release" >/etc/romakase-release
   mount -o remount,ro "$BOOT"
   rm -rf /userdata/system/.update
 }
@@ -64,7 +84,11 @@ mkdir /srv/www
 bundle /srv/www/new v2.0.0 x86_64 2026-06-01T00:00:00Z && sign /srv/www/new
 bundle /srv/www/old v0.9.0 x86_64 2025-06-01T00:00:00Z && sign /srv/www/old
 bundle /srv/www/plain v2.1.0 x86_64 2026-06-02T00:00:00Z
-bundle /srv/www/handheld v2.0.0 h700 2026-06-01T00:00:00Z && sign /srv/www/handheld
+bundle /srv/www/handheld v2.0.0 h700 2026-06-01T00:00:00Z
+sign /srv/www/handheld h700-
+for f in Image initramfs-romakase.img romakase.sfs romakase-release; do
+  mv "/srv/www/handheld/$f" "/srv/www/handheld/h700-$f"
+done
 cp -r /srv/www/new /srv/www/changed-file && printf x | dd of=/srv/www/changed-file/romakase.sfs seek=3000000 bs=1 conv=notrunc status=none
 cp -r /srv/www/new /srv/www/swapped && printf 'bad kernel v2.0.0\n' >/srv/www/swapped/vmlinuz-linux
 cp -r /srv/www/new /srv/www/changed-manifest &&
@@ -129,6 +153,30 @@ expect "check asks for a restart" pass "Restart to use it" romakase-update --che
 expect "the same version does not install twice" fail "already installed" romakase-update "$W/new"
 expect "roll back" pass "rolled back" romakase-update --rollback
 same "the old kernel is current again" "$BOOT/vmlinuz-linux" "old vmlinuz-linux"
+
+check_handheld() {
+  local conf="$BOOT/extlinux/extlinux.conf"
+  same "H700 $1 preserves the selected panel" "$BOOT/dtb.img" "RG40XX V v2 panel"
+  if [[ "$(grep -c '^  FDT /dtb.img$' "$conf")" == 2 ]] &&
+    grep -qxF '  LINUX /Image' "$conf" &&
+    grep -qxF '  LINUX /Image.prev' "$conf" &&
+    grep -qxF '  INITRD /initramfs-romakase.img.prev' "$conf" &&
+    grep -qxF '  APPEND quiet nowatchdog romakase.prev=1 romakase.nooverlay=1' "$conf"; then
+    ok "H700 $1 keeps working extlinux and recovery entries"
+  else
+    cat "$conf" >/tmp/out
+    bad "H700 $1 keeps working extlinux and recovery entries"
+  fi
+}
+reset_device h700
+expect "install prefixed H700 release" pass "v2.0.0 is installed" romakase-update "$W/handheld"
+same "H700 starts the new kernel" "$BOOT/Image" "new kernel v2.0.0"
+same "H700 keeps the old kernel" "$BOOT/Image.prev" "old Image"
+check_handheld install
+expect "roll back H700" pass "rolled back" romakase-update --rollback
+same "H700 restores the old kernel" "$BOOT/Image" "old Image"
+same "H700 can recover the new kernel" "$BOOT/Image.prev" "new kernel v2.0.0"
+check_handheld rollback
 
 reset_device
 expect "install from a folder" pass "v2.0.0 is installed" romakase-update /srv/www/new

@@ -24,6 +24,12 @@ Examples:
   ./scripts/select-h700-board.sh rg35xx-h /run/media/$USER/ROMAKASE
   ./scripts/select-h700-board.sh rg40xx-h out/h700/romakase-h700.img
 EOF
+  ram_note
+}
+
+ram_note() {
+  echo "Board selection changes only dtb.img. Choose the image by RAM type:" >&2
+  echo "  LPDDR4: romakase-h700.img.zst    LPDDR3: romakase-h700-lpddr3.img.zst" >&2
 }
 
 list_boards() {
@@ -32,6 +38,7 @@ list_boards() {
 }
 
 if [[ "${1:-}" == "--list" || "${1:-}" == "-l" ]]; then
+  ram_note
   list_boards
   exit 0
 fi
@@ -58,10 +65,12 @@ elif [[ -f "$TARGET" ]]; then
   TMP="$(mktemp)"
   trap 'rm -f "$TMP"' EXIT
   export MTOOLS_SKIP_CHECK=1
-  mcopy -i "${TARGET}@@${BOOT_OFFSET_BYTES}" "::/dtbs/$DTB" "$TMP"
+  mcopy -o -i "${TARGET}@@${BOOT_OFFSET_BYTES}" "::/dtbs/$DTB" "$TMP"
   mcopy -o -i "${TARGET}@@${BOOT_OFFSET_BYTES}" "$TMP" ::/dtb.img
+  mcopy -i "${TARGET}@@${BOOT_OFFSET_BYTES}" ::/dtb.img - | cmp - "$TMP"
   echo "select-h700-board: set dtb.img inside $TARGET -> $DTB ($BOARD)"
 else
   echo "select-h700-board: target not found: $TARGET" >&2
   exit 1
 fi
+ram_note

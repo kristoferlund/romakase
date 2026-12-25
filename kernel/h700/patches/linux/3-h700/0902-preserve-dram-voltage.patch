@@ -1,0 +1,11 @@
+Keep the RAM voltage selected by SPL (LPDDR4: 1.1 V, LPDDR3: 1.2 V).
+The board and panel revision do not determine the memory type.
+
+--- a/arch/arm64/boot/dts/allwinner/sun50i-h700-anbernic-rg35xx-2024.dts
++++ b/arch/arm64/boot/dts/allwinner/sun50i-h700-anbernic-rg35xx-2024.dts
+@@ -275,2 +275,3 @@
+-				regulator-max-microvolt = <1100000>;
+-				regulator-name = "vdd-dram";
++				/* SPL selects 1.1 V for LPDDR4 or 1.2 V for LPDDR3. */
++				regulator-max-microvolt = <1200000>;
++				regulator-name = "vdd-dram";

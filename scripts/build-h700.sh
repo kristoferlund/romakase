@@ -7,10 +7,10 @@
 #   out/h700/repo/                    local aarch64 [romakase] pacman repo
 #   out/h700/kernel/                  kernel, modules, device trees and U-Boot
 #   out/h700/mesa/                    Mesa for the Mali-G31, without LLVM
-#   out/h700/u-boot-sunxi-with-spl.bin  U-Boot + SPL + TF-A BL31 for sun50i_h616/H700
+#   out/h700/u-boot-sunxi-with-spl[-lpddr3].bin  U-Boot + SPL + TF-A BL31
 #   out/h700/romakase-h700.sfs        read-only root (SquashFS, zstd)
-#   out/h700/romakase-h700.img        raw MBR SD card image (for dd / balenaEtcher)
-#   out/h700/romakase-h700.img.zst    compressed image to flash
+#   out/h700/romakase-h700[-lpddr3].img      raw MBR SD card image
+#   out/h700/romakase-h700[-lpddr3].img.zst  compressed image to flash
 #   out/h700/update/                  update bundle for romakase-update
 #
 # Partition layout (MBR so U-Boot SPL at 8 KiB does not collide with GPT):
@@ -20,12 +20,15 @@
 #
 # Usage: ./scripts/build-h700.sh [kernel] [mesa] [base] [repo] [uboot] [rootfs] [image]
 #        (default: all)
+# To assemble a second card from the same rootfs and update files:
+#   H700_RAM=lpddr3 H700_BOARD=rg40xx-v-v2 ./scripts/build-h700.sh uboot repack
 #
 # Environment:
 #   ENGINE           docker | podman (default: docker if available)
 #   H700_BOARD       board ID from config/h700/boards.tsv (default: rg35xx-plus)
+#   H700_RAM         lpddr4 (default) or lpddr3; selects the SPL before dtb.img is read
 #   H700_KERNEL_DIR  directory with another H700 kernel (Image, dtbs/*.dtb, lib/modules/,
-#                    u-boot-sunxi-with-spl.bin). The stage "kernel" then does nothing.
+#                    u-boot-sunxi-with-spl[-lpddr3].bin). The stage "kernel" then does nothing.
 #   UBOOT_BIN        another u-boot-sunxi-with-spl.bin
 #   FORCE=1          rebuild local packages even when up to date
 #   SFS_LEVEL        zstd level for SquashFS (default: 19)
@@ -41,6 +44,7 @@ OUT="$ROOT/out/h700"
 OUT_REPO="$OUT/repo"
 BOARDS_TSV="$ROOT/config/h700/boards.tsv"
 H700_BOARD="${H700_BOARD:-rg35xx-plus}"
+H700_RAM="${H700_RAM:-lpddr4}"
 PACKAGES="$ROOT/scripts/h700-packages.sh"
 # The build container holds the "build" packages of the lock, so its name follows the lock.
 BASE_IMG="romakase-h700-build:$(sha256sum "$ROOT/config/h700/packages.lock" | cut -c1-12)"
@@ -52,7 +56,7 @@ KERNEL_DIR="${CUSTOM_KERNEL:-$OUT/kernel}"
 STAGES=("$@")
 ((${#STAGES[@]})) || STAGES=(kernel mesa base repo uboot rootfs image)
 for s in "${STAGES[@]}"; do
-  case "$s" in kernel | mesa | base | repo | uboot | rootfs | image) ;; *) echo "unknown stage: $s" >&2; exit 1 ;; esac
+  case "$s" in kernel | mesa | base | repo | uboot | rootfs | image | repack) ;; *) echo "unknown stage: $s" >&2; exit 1 ;; esac
 done
 
 log() { printf '\033[1;35m==> build-h700:\033[0m %s\n' "$*"; }
@@ -60,6 +64,11 @@ die() { printf '\033[1;31m==> build-h700:\033[0m %s\n' "$*" >&2; exit 1; }
 
 BOARD_DTB="$(awk -F'\t' -v b="$H700_BOARD" '$1 == b { print $2; exit }' "$BOARDS_TSV")"
 [[ -n "$BOARD_DTB" ]] || die "unknown H700_BOARD '$H700_BOARD' (see config/h700/boards.tsv)"
+case "$H700_RAM" in
+  lpddr4) UBOOT_NAME=u-boot-sunxi-with-spl.bin; IMG_NAME=romakase-h700.img ;;
+  lpddr3) UBOOT_NAME=u-boot-sunxi-with-spl-lpddr3.bin; IMG_NAME=romakase-h700-lpddr3.img ;;
+  *) die "unknown H700_RAM '$H700_RAM' (use lpddr4 or lpddr3)" ;;
+esac
 
 mkdir -p "$WORK" "$OUT" "$OUT_REPO"
 
@@ -160,9 +169,9 @@ stage_repo() {
 }
 
 stage_uboot() {
-  local bin="${UBOOT_BIN:-$KERNEL_DIR/u-boot-sunxi-with-spl.bin}"
-  [[ -f "$bin" ]] || die "no U-Boot at $bin; run ./scripts/build-h700.sh kernel or set UBOOT_BIN"
-  cp "$bin" "$OUT/u-boot-sunxi-with-spl.bin"
+  local bin="${UBOOT_BIN:-$KERNEL_DIR/$UBOOT_NAME}"
+  [[ -s "$bin" ]] || die "no $H700_RAM U-Boot at $bin; run ./scripts/build-h700.sh kernel or set UBOOT_BIN"
+  cp "$bin" "$OUT/$UBOOT_NAME"
 }
 
 stage_rootfs() {
@@ -417,9 +426,12 @@ CHROOT
     '
 }
 
+# The release builds the OS once. Only the bootloader and active DTB differ.
+stage_repack() { stage_image repack; }
+
 stage_image() {
-  log "assembling out/h700/romakase-h700.img (default board: $H700_BOARD -> $BOARD_DTB)"
-  [[ -f "$OUT/u-boot-sunxi-with-spl.bin" ]] || die "missing out/h700/u-boot-sunxi-with-spl.bin; run ./scripts/build-h700.sh uboot first"
+  log "assembling out/h700/$IMG_NAME ($H700_RAM, $H700_BOARD -> $BOARD_DTB)"
+  [[ -s "$OUT/$UBOOT_NAME" ]] || die "missing out/h700/$UBOOT_NAME; run H700_RAM=$H700_RAM ./scripts/build-h700.sh uboot first"
 
   # An x86-64 computer assembles the image without emulation, with the tools of
   # the PC snapshot. The aarch64 build container already has the tools.
@@ -431,9 +443,9 @@ stage_image() {
     -v "$ROOT:/src" \
     -v "$WORK_VOL:/work" \
     -e HOST_UID="$(id -u)" -e HOST_GID="$(id -g)" \
-    -e BOARD_DTB="$BOARD_DTB" -e H700_BOARD="$H700_BOARD" \
+    -e BOARD_DTB="$BOARD_DTB" -e UBOOT_NAME="$UBOOT_NAME" -e IMG_NAME="$IMG_NAME" \
     -e SFS_LEVEL="${SFS_LEVEL:-19}" -e IMG_LEVEL="${IMG_LEVEL:-19}" \
-    -e NO_ZST="${NO_ZST:-0}" \
+    -e NO_ZST="${NO_ZST:-0}" -e MODE="${1:-image}" \
     "$img_builder" bash -euo pipefail -c '
       if [[ "$(uname -m)" == x86_64 ]]; then
         echo "Server = $SNAPSHOT/\$repo/os/\$arch" >/etc/pacman.d/mirrorlist
@@ -442,9 +454,9 @@ stage_image() {
 
       ROOTFS=/work/rootfs
       OUT=/src/out/h700
-      IMG="$OUT/romakase-h700.img"
+      IMG="$OUT/$IMG_NAME"
       SFS="$OUT/romakase-h700.sfs"
-      UBOOT="$OUT/u-boot-sunxi-with-spl.bin"
+      UBOOT="$OUT/$UBOOT_NAME"
 
       [[ -d "$ROOTFS/usr" ]] || { echo "no rootfs at $ROOTFS; run rootfs stage first" >&2; exit 1; }
 
@@ -459,25 +471,33 @@ stage_image() {
       SOURCE_DATE_EPOCH="$(stat -c %Y "$ROOTFS/etc/romakase-release")"
       export SOURCE_DATE_EPOCH MTOOLS_SKIP_CHECK=1
 
-      # The card reads 24 MB in one second. So the blocks are small, and the
-      # files that a start reads are next to each other.
-      echo "==> h700-image: mksquashfs (zstd level $SFS_LEVEL)"
-      rm -f "$SFS"
-      { tr " " "\n" <"$ROOTFS/usr/share/romakase/boot-files" | awk "!seen[\$0]++"
-        sed "/^#/d; /^\$/d" /src/config/h700/boot-order.list
-      } | awk "!seen[\$0]++ { print \$0, 32000 - NR }" >"$STAGE/sort"
-      mksquashfs "$ROOTFS" "$SFS" -noappend -quiet -no-progress -no-exports \
-        -comp zstd -Xcompression-level "$SFS_LEVEL" -b 128K -sort "$STAGE/sort" \
-        -wildcards -e "boot/*" "var/cache/pacman/pkg/*" "var/lib/pacman/sync/*" "tmp/*" "run/*"
-      echo "==> h700-image: romakase-h700.sfs: $(du -h "$SFS" | cut -f1)"
+      if [[ "$MODE" == repack ]]; then
+        (cd "$OUT/update" && sha256sum -c SHA256SUMS)
+        cmp "$ROOTFS/etc/romakase-release" "$OUT/update/romakase-release"
+        cmp "$ROOTFS/boot/Image" "$OUT/update/Image"
+        cmp "$ROOTFS/boot/initramfs-romakase.img" "$OUT/update/initramfs-romakase.img"
+      else
+        # The card reads 24 MB in one second. So the blocks are small, and the
+        # files that a start reads are next to each other.
+        echo "==> h700-image: mksquashfs (zstd level $SFS_LEVEL)"
+        rm -f "$SFS"
+        { tr " " "\n" <"$ROOTFS/usr/share/romakase/boot-files" | awk "!seen[\$0]++"
+          sed "/^#/d; /^\$/d" /src/config/h700/boot-order.list
+        } | awk "!seen[\$0]++ { print \$0, 32000 - NR }" >"$STAGE/sort"
+        mksquashfs "$ROOTFS" "$SFS" -noappend -quiet -no-progress -no-exports \
+          -comp zstd -Xcompression-level "$SFS_LEVEL" -b 128K -sort "$STAGE/sort" \
+          -wildcards -e "boot/*" "var/cache/pacman/pkg/*" "var/lib/pacman/sync/*" "tmp/*" "run/*"
+        echo "==> h700-image: romakase-h700.sfs: $(du -h "$SFS" | cut -f1)"
 
-      # Update bundle
-      rm -rf "$OUT/update"
-      mkdir -p "$OUT/update"
-      cp "$ROOTFS/boot/Image" "$ROOTFS/boot/initramfs-romakase.img" "$OUT/update/"
-      ln "$SFS" "$OUT/update/romakase.sfs" 2>/dev/null || cp "$SFS" "$OUT/update/romakase.sfs"
-      cp "$ROOTFS/etc/romakase-release" "$OUT/update/romakase-release"
-      (cd "$OUT/update" && sha256sum Image initramfs-romakase.img romakase.sfs >SHA256SUMS)
+        # Update bundle
+        rm -rf "$OUT/update"
+        mkdir -p "$OUT/update"
+        cp "$ROOTFS/boot/Image" "$ROOTFS/boot/initramfs-romakase.img" "$OUT/update/"
+        ln "$SFS" "$OUT/update/romakase.sfs" 2>/dev/null || cp "$SFS" "$OUT/update/romakase.sfs"
+        cp "$ROOTFS/etc/romakase-release" "$OUT/update/romakase-release"
+        (cd "$OUT/update" && sha256sum Image initramfs-romakase.img romakase.sfs >SHA256SUMS)
+      fi
+      SFS="$OUT/update/romakase.sfs"
 
       # ROMAKASE FAT32 boot partition
       echo "==> h700-image: ROMAKASE FAT32 (${BOOT_MIB} MiB)"
@@ -496,17 +516,7 @@ stage_image() {
         cp "${dtbs[@]}" "$STAGE/boot/dtbs/"
       fi
 
-      if [[ -f "$STAGE/boot/dtbs/$BOARD_DTB" ]]; then
-        cp "$STAGE/boot/dtbs/$BOARD_DTB" "$STAGE/boot/dtb.img"
-      else
-        first_dtb="$(find "$STAGE/boot/dtbs" -maxdepth 1 -name "sun50i-h700-anbernic-*.dtb" | sort | head -n1 || true)"
-        if [[ -n "$first_dtb" ]]; then
-          echo "==> h700-image: warning: $BOARD_DTB not in kernel; defaulting dtb.img to $(basename "$first_dtb")" >&2
-          cp "$first_dtb" "$STAGE/boot/dtb.img"
-        else
-          echo "==> h700-image: warning: no sun50i-h700-anbernic-*.dtb found; supply H700_KERNEL_DIR or copy dtb.img before booting" >&2
-        fi
-      fi
+      [[ -s "$STAGE/boot/dtbs/$BOARD_DTB" ]] || { echo "missing device tree: $BOARD_DTB" >&2; exit 1; }
 
       OPTIONS="console=ttyS0,115200 console=tty1 quiet loglevel=3 rd.udev.log_level=3 systemd.show_status=auto vt.global_cursor_default=0 nowatchdog"
       cat >"$STAGE/boot/extlinux/extlinux.conf" <<EOF
@@ -532,7 +542,7 @@ EOF
       mcopy -i "$BOOT_IMG" -s -p -m "$STAGE/boot/extlinux" "$STAGE/boot/dtbs" ::/
       mcopy -i "$BOOT_IMG" -p -m "$STAGE/boot/Image" "$STAGE/boot/initramfs-romakase.img" \
         "$STAGE/boot/romakase-release" ::/
-      [[ -f "$STAGE/boot/dtb.img" ]] && mcopy -i "$BOOT_IMG" -p -m "$STAGE/boot/dtb.img" ::/
+      mcopy -i "$BOOT_IMG" -p -m "$STAGE/boot/dtbs/$BOARD_DTB" ::/dtb.img
       mcopy -i "$BOOT_IMG" -p -m "$SFS" ::/romakase.sfs
 
       # SHARE ext4 partition
@@ -561,6 +571,10 @@ EOF
       dd if="$UBOOT" of="$IMG.part" bs=1024 seek=8 conv=notrunc status=none
       dd if="$BOOT_IMG" of="$IMG.part" bs=1M seek="$BOOT_START_MIB" conv=notrunc,sparse status=none
       dd if="$STAGE/share.img" of="$IMG.part" bs=1M seek="$SHARE_START_MIB" conv=notrunc,sparse status=none
+
+      # Verify both hardware-specific inputs in the assembled image before compression.
+      cmp -n "$(stat -c %s "$UBOOT")" "$IMG.part" "$UBOOT" 8192 0
+      mcopy -i "$IMG.part@@$((BOOT_START_MIB * 1024 * 1024))" ::/dtb.img - | cmp - "$DTB_SRC/$BOARD_DTB"
       mv "$IMG.part" "$IMG"
 
       if [[ "$NO_ZST" != 1 ]]; then
