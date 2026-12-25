@@ -1,0 +1,147 @@
+Subject: [PATCH] sunxi: fail closed after DRAM training and on power errors
+
+Applies after the TetsuOS H616 detection patch. Only an unsuccessful
+full-width training probe can select the higher LPDDR3 voltage. Stop on
+power errors, failed geometry setup, final initialization or readback.
+Do not access memory after a failed controller reconfiguration.
+
+Based on TetsuOS commit 245dc63cc195464bdb8c3293ba02299735d21a7e,
+board/h700/patches/uboot/0001-sunxi-H616-detect-LPDDR4-or-LPDDR3-at-boot.patch.
+
+MIT License
+
+Copyright (c) 2026 iDentitY4
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+
+--- a/board/sunxi/board.c
++++ b/board/sunxi/board.c
+@@ -656,2 +656,5 @@ void sunxi_board_init(void)
+-#endif	/* CONFIG_AXPxxx_POWER */
+-	printf("DRAM:");
++#endif	/* CONFIG_AXPxxx_POWER */
++	if (IS_ENABLED(CONFIG_SUNXI_DRAM_H616_LPDDR4_OR_LPDDR3) && power_failed)
++		panic("Cannot probe DRAM after a PMIC error\n");
++
++	printf("DRAM:");
+--- a/arch/arm/mach-sunxi/dram_dw_helpers.c
++++ b/arch/arm/mach-sunxi/dram_dw_helpers.c
+@@ -95,2 +95,3 @@ void mctl_auto_detect_dram_size
+-	config->rows = 13;
+-	mctl_core_init(para, config);
++	config->rows = 13;
++	if (!mctl_core_init(para, config))
++		panic("Cannot probe DRAM columns\n");
+@@ -121,2 +122,3 @@ void mctl_auto_detect_dram_size
+-	config->rows = 17;
+-	mctl_core_init(para, config);
++	config->rows = 17;
++	if (!mctl_core_init(para, config))
++		panic("Cannot probe DRAM rows\n");
+--- a/arch/arm/mach-sunxi/dram_sun50i_h616.c
++++ b/arch/arm/mach-sunxi/dram_sun50i_h616.c
+@@ -1423,9 +1423,7 @@ LPDDR4 full-width probe
+- * Tries LPDDR4 without stopping on a failure, and returns its size, or 0.
+- * Only the full 32-bit bus counts: LPDDR3 might train on half of it as
+- * LPDDR4, and a board sold with either type has both on the full bus.
+- * The size check at the end also catches settings that trained but don't
+- * hold data.
+- */
+-static unsigned long mctl_try_lpddr4(struct dram_config *config)
+-{
+-	unsigned long size = 0;
++ * Only the full 32-bit bus counts: LPDDR3 might train on half of it as
++ * LPDDR4, and a board sold with either type has both on the full bus.
++ * Once LPDDR4 trains, a later error must not raise its supply to 1.2 V.
++ */
++static bool mctl_try_lpddr4(struct dram_config *config)
++{
++	bool trained;
+@@ -1440,12 +1438,6 @@ mctl_try_lpddr4
+-	if (!mctl_core_init(&para_lpddr4, config)) {
+-		config->ranks = 1;
+-		if (!mctl_core_init(&para_lpddr4, config))
+-			goto out;
+-	}
+-
+-	mctl_auto_detect_dram_size(&para_lpddr4, config);
+-
+-	if (mctl_core_init(&para_lpddr4, config))
+-		size = mctl_calc_size(config);
+-
+-out:
++	trained = mctl_core_init(&para_lpddr4, config);
++	if (!trained) {
++		config->ranks = 1;
++		trained = mctl_core_init(&para_lpddr4, config);
++	}
++
+@@ -1455,1 +1447,1 @@ mctl_try_lpddr4
+-	return size;
++	return trained;
+@@ -1460,2 +1452,3 @@ unsigned long sunxi_dram_init(void)
+-	void *const prcm = (void *)SUNXI_PRCM_BASE;
+-	struct dram_config config;
++	void *const prcm = (void *)SUNXI_PRCM_BASE;
++	const struct dram_para *para = &para_lpddr4;
++	struct dram_config config;
+@@ -1467,22 +1460,21 @@ unsigned long sunxi_dram_init(void)
+-	size = mctl_try_lpddr4(&config);
+-	if (size) {
+-		printf(" LPDDR4");
+-	} else {
+-#ifdef CONFIG_AXP_DCDC3_VOLT
+-		/* LPDDR3 needs more than LPDDR4, which mustn't see this. */
+-		axp_set_dcdc3(CONFIG_DRAM_SUNXI_LPDDR3_VOLT);
+-		udelay(1000);
+-#endif
+-		mctl_auto_detect_rank_width(&para_lpddr3, &config);
+-		mctl_auto_detect_dram_size(&para_lpddr3, &config);
+-
+-		mctl_core_init(&para_lpddr3, &config);
+-
+-		size = mctl_calc_size(&config);
+-		printf(" LPDDR3");
+-	}
+-
+-	mctl_set_master_priority();
+-
+-	return size;
+-};
++	if (!mctl_try_lpddr4(&config)) {
++		if (axp_set_dcdc3(CONFIG_DRAM_SUNXI_LPDDR3_VOLT))
++			panic("Cannot set LPDDR3 supply\n");
++		udelay(1000);
++		para = &para_lpddr3;
++		mctl_auto_detect_rank_width(para, &config);
++	}
++
++	mctl_auto_detect_dram_size(para, &config);
++	if (!mctl_core_init(para, &config))
++		panic("DRAM initialization failed\n");
++
++	size = mctl_calc_size(&config);
++	if (!size)
++		panic("DRAM readback failed\n");
++
++	printf(" %s", para == &para_lpddr4 ? "LPDDR4" : "LPDDR3");
++	mctl_set_master_priority();
++
++	return size;
++}

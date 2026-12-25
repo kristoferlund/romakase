@@ -38,8 +38,6 @@ You need an x86_64 computer with Docker or Podman and `linux/arm64` emulation. A
 H700_BOARD=rg35xx-h ./scripts/build-h700.sh
 ```
 
-For the alternate image, add `H700_RAM=lpddr3` before the command. This adds `-lpddr3` before `.bin` and `.img` in the filenames below.
-
 The first run compiles Linux 7.2, the device trees, Trusted Firmware-A and U-Boot from source. The result stays in `out/h700/kernel/`, and later runs use it again. [`kernel/h700/README.md`](../kernel/h700/README.md) lists the patches, their origin and their licences.
 
 2. To build only the kernel and U-Boot, run:
@@ -100,7 +98,7 @@ The script checks that Arch Linux ARM signed each package, then writes the lock.
 
 ## Flash and select your board DTB
 
-Find your model in the [table above](#supported-models). If you are unsure which panel you have, try the first entry for your model. Start with `romakase-h700.img.zst` from the [latest release](https://github.com/bjarneo/romakase/releases/latest). It is set up for the RG35XX Pro. For other models, select your board in step 2.
+Find your model in the [table above](#supported-models). If you are unsure which panel you have, try the first entry for your model. The same `romakase-h700.img.zst` image is used for all models. It is set up for the RG35XX Pro. For other models, select your board in step 2.
 
 1. Decompress and write the image to your TF1 microSD card:
 
@@ -122,8 +120,7 @@ You can also patch `dtb.img` directly inside the `.img` file without mounting it
 ./scripts/select-h700-board.sh rg35xx-sp out/h700/romakase-h700.img
 ```
 
-- **Music but no picture, or a garbled screen?** Hold Power for 10 seconds to shut down. Try the other panel entry for your model, if listed. You do not need to flash the card again.
-- **No light or sound?** Check that the card is in TF1. Some units of the same model use different memory. Try flashing `romakase-h700-lpddr3.img.zst` instead. It is set up for the RG40XX V v2 panel. For other models or panels, repeat step 2.
+If you hear music but see a black or garbled screen, hold Power for 10 seconds to shut down. Try the other panel entry for your model, if listed. You do not need to flash the card again.
 
 ## Connect over Wi-Fi
 

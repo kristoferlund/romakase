@@ -5,7 +5,7 @@
 #
 # Produces out/h700/kernel/, which scripts/build-h700.sh installs:
 #   Image  dtbs/*.dtb  lib/modules/  lib/firmware/  kernel.config
-#   u-boot-sunxi-with-spl.bin (LPDDR4)  u-boot-sunxi-with-spl-lpddr3.bin
+#   u-boot-sunxi-with-spl.bin (LPDDR4 and LPDDR3)
 #
 # The build runs in an x86_64 Arch Linux container on the snapshot date of
 # config/pacman.conf. The script skips the build when no input changed.
@@ -124,29 +124,38 @@ build_uboot() {
     SUNXI_SUSPEND_STUB=/build/stub/suspend_stub_lpddr4.bin \
     SUNXI_SUSPEND_STUB2=/build/stub/suspend_stub_lpddr3.bin bl31
 
-  # SPL initializes RAM before U-Boot can read dtb.img. Keep separate build
-  # trees and preserve the original filename for LPDDR4 builds.
-  local build suffix dram_mv setting
-  for type in lpddr4 lpddr3; do
-    log "U-Boot: compile $type"
-    build="/build/u-boot-$type"
-    case "$type" in
-      lpddr4) suffix=""; dram_mv=1100 ;;
-      lpddr3) suffix="-lpddr3"; dram_mv=1200 ;;
-    esac
-    make --quiet -C u-boot O="$build" CROSS_COMPILE="$CROSS" "anbernic_rg35xx_h700_${type}_defconfig"
-    # OpenSSL 4 has no engines. The U-Boot tools need only the names of the functions.
-    make --quiet -C u-boot O="$build" -j"$JOBS" CROSS_COMPILE="$CROSS" HOSTCFLAGS=-DOPENSSL_ENGINE_STUBS \
-      BL31=/build/tf-a/build/sun50i_h616/release/bl31.bin
-    for setting in "CONFIG_SUNXI_DRAM_H616_${type^^}=y" CONFIG_DRAM_CLK=672 "CONFIG_AXP_DCDC3_VOLT=$dram_mv"; do
-      grep -qxF "$setting" "$build/.config" || die "$type U-Boot did not keep $setting"
-    done
-    check_dram_supply "$build/u-boot.dtb"
-    install -Dm644 "$build/u-boot-sunxi-with-spl.bin" "/build/out/u-boot-sunxi-with-spl$suffix.bin"
+  # Apply boot-time detection only after the two suspend stubs have copied
+  # the original DRAM driver. Resume must never probe RAM that holds a game.
+  local p
+  for p in uboot-check-memory.patch tetsu-dram.patch; do
+    patch -d u-boot -p1 --fuzz=0 --forward --batch --quiet <"/sources/$p" || die "patch failed: $p"
   done
-  if cmp -s /build/out/u-boot-sunxi-with-spl{,-lpddr3}.bin; then
-    die "LPDDR3 and LPDDR4 bootloaders are identical"
-  fi
+  apply_patches u-boot /kernel/patches/spl
+
+  # Derive the cold boot settings from the same two defconfigs as resume.
+  local base=u-boot/configs/anbernic_rg35xx_h700 auto=u-boot/configs/romakase_h700_defconfig
+  sed 's/^CONFIG_SUNXI_DRAM_H616_LPDDR4=y$/CONFIG_SUNXI_DRAM_H616_LPDDR4_OR_LPDDR3=y/' \
+    "${base}_lpddr4_defconfig" >"$auto"
+  sed -nE '
+    s/^CONFIG_DRAM_SUNXI_(DX_ODT|DX_DRI|CA_DRI|ODT_EN|TPR6|TPR10|TPR11|TPR12)=/CONFIG_DRAM_SUNXI_LPDDR3_\1=/p
+    s/^CONFIG_AXP_DCDC3_VOLT=/CONFIG_DRAM_SUNXI_LPDDR3_VOLT=/p
+  ' "${base}_lpddr3_defconfig" >>"$auto"
+
+  log "U-Boot: compile with LPDDR4/LPDDR3 detection"
+  make --quiet -C u-boot CROSS_COMPILE="$CROSS" romakase_h700_defconfig
+  # OpenSSL 4 has no engines. The U-Boot tools need only the names of the functions.
+  make --quiet -C u-boot -j"$JOBS" CROSS_COMPILE="$CROSS" HOSTCFLAGS=-DOPENSSL_ENGINE_STUBS \
+    BL31=/build/tf-a/build/sun50i_h616/release/bl31.bin
+  local setting
+  for setting in CONFIG_SUNXI_DRAM_H616_LPDDR4_OR_LPDDR3=y CONFIG_DRAM_CLK=672 \
+    CONFIG_AXP_DCDC3_VOLT=1100 CONFIG_DRAM_SUNXI_LPDDR3_VOLT=1200; do
+    grep -qxF "$setting" u-boot/.config || die "U-Boot did not keep $setting"
+  done
+  while IFS= read -r setting; do
+    grep -qxF "$setting" u-boot/.config || die "U-Boot did not keep $setting"
+  done < <(grep '^CONFIG_DRAM_SUNXI_' "$auto")
+  check_dram_supply u-boot/u-boot.dtb
+  install -Dm644 u-boot/u-boot-sunxi-with-spl.bin /build/out/u-boot-sunxi-with-spl.bin
 }
 
 if [[ "${1:-}" == --in-container ]]; then

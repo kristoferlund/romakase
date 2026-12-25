@@ -1,6 +1,8 @@
 # file	sha256	url
 linux-7.2.tar.xz	f9fef3d14c0df53819026f4be74459835c2a0b0dcbf5b5bbd9ea19f0829402b3	https://cdn.kernel.org/pub/linux/kernel/v7.x/linux-7.2.tar.xz
 u-boot-2026.01.tar.gz	03bb43c58d2343ee48dd191e0f181f0108425b179d84519add3a977071c3f654	https://github.com/u-boot/u-boot/archive/v2026.01.tar.gz
+uboot-check-memory.patch	b823c5096f481611665efeccac5c35ef2e921548db8028e88864a8412588c4df	https://github.com/u-boot/u-boot/commit/c47b636737366d9bc017b915ca6fcbcce8706e6e.patch
+tetsu-dram.patch	6d3b3424bd262190c5450f5fedf43260c6e7c6898346954ade118623ff4cf277	https://raw.githubusercontent.com/iDentitY4/TetsuOS/245dc63cc195464bdb8c3293ba02299735d21a7e/board/h700/patches/uboot/0001-sunxi-H616-detect-LPDDR4-or-LPDDR3-at-boot.patch
 trusted-firmware-a-2.12.0.tar.gz	d95aaf292792c98035910d7e6c64ebfb297c897fef510415db1612f6d39f9223	https://github.com/TrustedFirmware-A/trusted-firmware-a/archive/v2.12.0.tar.gz
 h700-suspend-stub.tar.gz	3698da9aad40c26c10f6aa31f8366158914e0a351d31f1084c6b8032147f4616	https://github.com/MagnominusGit/h700-suspend-stub/archive/712653d11230b2450061ddb8e25f31e072da7a48.tar.gz
 rocknix-joypad.tar.gz	fe66820546d4477a01c52363c11d2bd471eb36d036b8cc652f7ab8e123d294c9	https://github.com/ROCKNIX/rocknix-joypad/archive/ac1be0fa0c4e1f7feb9a900fc428d7ac6014029c.tar.gz

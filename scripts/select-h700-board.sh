@@ -23,8 +23,6 @@ Usage:
 Examples:
   ./scripts/select-h700-board.sh rg35xx-h /run/media/$USER/ROMAKASE
   ./scripts/select-h700-board.sh rg40xx-h out/h700/romakase-h700.img
-
-This changes the model and panel (dtb.img) on either H700 image.
 EOF
 }
 

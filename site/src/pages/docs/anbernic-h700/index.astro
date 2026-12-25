@@ -112,7 +112,6 @@ const boards = [
           'H700_BOARD=rg35xx-pro ./scripts/build-h700.sh',
         ]}
       />
-      <p>For the alternate image, add <code class="ic">H700_RAM=lpddr3</code> before the command. This adds <code class="ic">-lpddr3</code> before <code class="ic">.bin</code> and <code class="ic">.img</code> in the filenames below.</p>
 
       <p>
         The first run compiles Linux 7.2, the device trees, Trusted Firmware-A and U-Boot from source.
@@ -154,7 +153,7 @@ const boards = [
       <h2 id="flash-h">Flash and select your board DTB</h2>
       <p>
         Find your model in the <a href="#models">table above</a>. If you are unsure which panel you have, try the first entry for your model.
-        Start with <code class="ic">romakase-h700.img.zst</code> from the <a href={`${repo}/releases/latest`}>latest release</a>.
+        The same <code class="ic">romakase-h700.img.zst</code> image is used for all models.
         It is set up for the RG35XX Pro. For other models, select your board after flashing.
       </p>
       <p>Decompress the image and write it to your TF1 microSD card.</p>
@@ -181,10 +180,10 @@ const boards = [
           './scripts/select-h700-board.sh rg35xx-sp out/h700/romakase-h700.img',
         ]}
       />
-      <ul class="doc-list">
-        <li><strong>Music but no picture, or a garbled screen?</strong> Hold Power for 10 seconds to shut down. Try the other panel entry for your model, if listed. You do not need to flash the card again.</li>
-        <li><strong>No light or sound?</strong> Check that the card is in TF1. Some units of the same model use different memory. Try flashing <code class="ic">romakase-h700-lpddr3.img.zst</code> instead. It is set up for the RG40XX V v2 panel. For other models or panels, select your board again.</li>
-      </ul>
+      <p>
+        If you hear music but see a black or garbled screen, hold Power for 10 seconds to shut down.
+        Try the other panel entry for your model, if listed. You do not need to flash the card again.
+      </p>
     </section>
 
     <section id="connect" class="doc-sec" aria-labelledby="connect-h">
