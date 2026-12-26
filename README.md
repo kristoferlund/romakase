@@ -269,7 +269,7 @@ All values come from [`config/defaults.yml`](config/defaults.yml).
 | `genesis` | Sega | `genesis_plus_gx` | `crt` | |
 | `segacd` | Sega | `genesis_plus_gx` | `crt` | |
 | `megacd` | Sega | `genesis_plus_gx` | `crt` | |
-| `dreamcast` | Sega | `flycast` | `sharp` | `scaling: fit`, `aspect: 4:3`, only in the [H700 image](docs/anbernic-h700.md) |
+| `dreamcast` | Sega | `flycast` | `sharp` | `scaling: fit`, `aspect: 4:3`, [folders for `.gdi`](#dreamcast) |
 | `pcengine` | NEC | `mednafen_pce_fast` | `crt` | |
 | `pcenginecd` | NEC | `mednafen_pce_fast` | `crt` | |
 | `tg16` | NEC | `mednafen_pce_fast` | `crt` | |
@@ -294,6 +294,11 @@ rewind, and auto-save on exit with auto-load on start. Cartridge systems load
 games (`.m3u`) support in-game disc swapping from the Game Menu.
 
 Only the cores above ship in the image.
+
+## Dreamcast
+
+Put `.chd` and `.cdi` games in `roms/dreamcast/`. A `.gdi` game has many files, so give it a folder of its own, such as
+`roms/dreamcast/My Game/`. A BIOS is optional.
 
 ## DOS, Commodore 64 and Amiga
 

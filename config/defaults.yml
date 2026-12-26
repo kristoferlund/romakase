@@ -103,7 +103,6 @@ systems:
   genesis:      { core: genesis_plus_gx,   shader: crt }
   segacd:       { core: genesis_plus_gx,   shader: crt }
   megacd:       { core: genesis_plus_gx,   shader: crt }
-  # Only the H700 image has this core.
   dreamcast:
     core: flycast
     shader: sharp

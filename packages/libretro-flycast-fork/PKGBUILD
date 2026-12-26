@@ -1,0 +1,24 @@
+# Sega Dreamcast core: a fork of Flycast that is faster on the Allwinner H700, and that stops cleanly when a game ends.
+# GitHub Actions builds each release of the fork. The complete source is in the same release.
+
+pkgname=libretro-flycast-fork
+pkgver=1.1
+pkgrel=1
+pkgdesc="Sega Dreamcast libretro core"
+arch=('x86_64' 'aarch64')
+url="https://github.com/kristoferlund/flycast-h700"
+license=('GPL-2.0-only')
+groups=('libretro')
+depends=('glibc' 'libgcc' 'libgl' 'libgomp' 'libstdc++' 'libretro-core-info')
+provides=('libretro-flycast')
+conflicts=('libretro-flycast')
+options=('!strip' '!debug')
+source_x86_64=("${url}/releases/download/libretro-${pkgver}/flycast-libretro-${pkgver}-x86_64.tar.gz")
+source_aarch64=("${url}/releases/download/libretro-${pkgver}/flycast-libretro-${pkgver}-aarch64.tar.gz")
+sha256sums_x86_64=('d6302ae205a097c14f27e7dc1b97c7ca89bb6ab94578693de69e29e5678a1e2b')
+sha256sums_aarch64=('f8a7743d48410b1b11bc532b36e1f2c4a56861ce96f0c07fb38265f2db840194')
+
+package() {
+  install -Dm 644 flycast_libretro.so -t "${pkgdir}/usr/lib/libretro/"
+  install -Dm 644 LICENSE -t "${pkgdir}/usr/share/licenses/${pkgname}/"
+}

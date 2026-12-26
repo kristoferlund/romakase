@@ -29,6 +29,6 @@ squashfs-tools zstd
 ttf-jetbrains-mono terminus-font
 
 # Packages from packages/, which scripts/build-h700.sh builds
-libretro-flycast-h700
+libretro-flycast-fork
 romakase-ui romakase-configgen romakase-theme romakase-games
 libretro-dosbox-pure libretro-vice-x64 libretro-puae2021

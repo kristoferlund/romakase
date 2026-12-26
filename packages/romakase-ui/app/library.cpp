@@ -175,7 +175,7 @@ std::vector<SystemLibrary> scan_library(const Paths& paths, const UserState& sta
         bool has_cue_or_m3u = false;
 
         if (def.id == "dreamcast") {
-            // Only the H700 image has the core.
+            // Without the core, the games cannot start.
             const char* core_dir = std::getenv("ROMAKASE_CORE_DIR");
             if (!fs::exists(fs::path(core_dir ? core_dir : "/usr/lib/libretro") / "flycast_libretro.so", ec)) continue;
             // A GDI game has many files, so it often has a folder of its own.
