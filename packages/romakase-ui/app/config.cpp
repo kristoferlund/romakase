@@ -189,6 +189,9 @@ const std::vector<SystemDef>& all_systems() {
          {".md", ".smd", ".gen", ".bin", ".68k", ".sgd", ".zip", ".7z"}},
         {"n64", "Nintendo 64", "N64", "n64", 0.50f, "mupen64plus_next", "sharp", false,
          {".z64", ".n64", ".v64", ".ndd", ".zip", ".7z"}},
+        // No scene of its own yet
+        {"dreamcast", "Dreamcast", "DC", "sushi-bar", 0.45f, "flycast", "sharp", true,
+         {".chd", ".gdi", ".cue", ".cdi", ".m3u"}},
         {"mastersystem", "Master System", "SMS", "mastersystem", 0.50f, "genesis_plus_gx", "crt", false,
          {".sms", ".bin", ".sg", ".zip", ".7z"}},
         {"gb", "Game Boy", "GB", "gb", 0.50f, "mgba", "lcd", false,

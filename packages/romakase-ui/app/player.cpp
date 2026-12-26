@@ -239,7 +239,9 @@ int run_player_with_config(const PlayerConfig& initial_cfg) {
         };
 
         // Wire callbacks before loading core.
+        bool new_picture = true; // false if the core repeats the last picture
         core.on_video = [&](const void* data, unsigned w, unsigned h, size_t pitch) {
+            new_picture = data != nullptr;
             video.submit_frame(data, w, h, pitch);
         };
         core.on_audio_sample = [&](int16_t l, int16_t r) {
@@ -358,12 +360,13 @@ int run_player_with_config(const PlayerConfig& initial_cfg) {
         const bool skip_audio = (std::getenv("ROMAKASE_PLAY_HEADLESS") != nullptr);
         if (!skip_audio) {
             audio.init(av.timing.sample_rate, cfg.audio_latency_ms, cfg.handheld);
+            audio.set_rebuffer(cfg.system_id == "dreamcast");
         }
 
-        // Left stick mirrors D-pad on 8/16-bit consoles & handhelds; N64 uses native analog stick.
+        // Left stick mirrors D-pad on 8/16-bit consoles & handhelds; N64 and Dreamcast use the native analog stick.
         // A computer has its own use for the stick, such as the mouse.
         const bool computer = core.has_keyboard();
-        const bool analog_dpad = (cfg.system_id != "n64") && !computer;
+        const bool analog_dpad = (cfg.system_id != "n64" && cfg.system_id != "dreamcast") && !computer;
         input.init(cfg, analog_dpad);
         if (computer) {
             // VICE and PUAE expect that the cursor keys move the joystick. They have an option to change that.
@@ -406,6 +409,11 @@ int run_player_with_config(const PlayerConfig& initial_cfg) {
             return cfg.vsync && !skip_audio && (std::abs(display_hz - core_fps) <= core_fps * 0.06);
         };
         bool use_vsync = vsync_fits();
+        // Many Dreamcast games draw 30 pictures per second. A swap without a new picture waits for the display
+        // and takes the time that the next picture needs. Without that swap, the clock sets the pace.
+        const bool skip_repeats = hw && cfg.system_id == "dreamcast" && !skip_audio;
+        int clock_frames = 0; // frames left with the clock
+        int repeats = 0;      // pictures in a row that are not new
         SDL_GL_SetSwapInterval(use_vsync ? 1 : 0);
 
         int active_slot = 0;
@@ -436,7 +444,9 @@ int run_player_with_config(const PlayerConfig& initial_cfg) {
             video.present(dw, dh, frame_count, pause_menu.anim() > 0.005f ? &area : nullptr, pause_menu.picture_cover());
         };
 
+        bool hud_shown = false; // The last swap showed something on top of the game.
         auto render_hud = [&](int dw, int dh, bool rewinding) {
+            hud_shown = false;
             const bool need_menu = pause_menu.anim() > 0.005f;
             const bool need_toast = (!toast_text.empty() && now_sec < toast_until);
             const bool need_badge = (paused && !pause_menu.is_open()) || fast_forward || rewinding;
@@ -444,6 +454,7 @@ int run_player_with_config(const PlayerConfig& initial_cfg) {
             char time_left[8];
             const bool need_time = play_time_notice(time_left);
             if (!need_menu && !need_toast && !need_badge && !need_volume && !need_time && !cfg.show_fps) return;
+            hud_shown = true;
             if (!ensure_ui()) return;
 
             ui_renderer.begin_overlay(dw, dh);
@@ -765,9 +776,20 @@ int run_player_with_config(const PlayerConfig& initial_cfg) {
             }
 
             // Present game + HUD
-            present_game(dw, dh);
-            render_hud(dw, dh, rewinding);
-            swap();
+            const bool hud_wanted = pause_menu.anim() > 0.005f || (!toast_text.empty() && now_sec < toast_until) ||
+                                    fast_forward || volume_osd.visible(now_sec) || cfg.show_fps;
+            // A message stays in the last picture. It only needs a swap of its own if the game stops drawing.
+            repeats = new_picture ? 0 : repeats + 1;
+            const bool repeat = skip_repeats && !new_picture && !paused && pause_menu.anim() <= 0.005f && !fast && !rewinding && !hk.window_resized &&
+                                (repeats < 4 || (!hud_shown && !hud_wanted));
+            if (repeat) {
+                clock_frames = 60;
+            } else {
+                present_game(dw, dh);
+                render_hud(dw, dh, rewinding);
+                swap();
+                if (clock_frames > 0) --clock_frames;
+            }
 
             // Automated test exit & capture hooks
             if (max_frames > 0 && static_cast<int>(frame_count) >= max_frames) {
@@ -821,8 +843,8 @@ int run_player_with_config(const PlayerConfig& initial_cfg) {
                     SDL_Delay(16);
                 }
                 next_frame_ns = monotonic_ns();
-            } else if (!fast && !use_vsync && !skip_audio) {
-                int64_t frame_ns = static_cast<int64_t>(1e9 / std::max(10.0, core_fps));
+            } else if (!fast && (!use_vsync || clock_frames > 0) && !skip_audio) {
+                int64_t frame_ns = static_cast<int64_t>(1e9 / std::max(10.0, use_vsync ? display_hz : core_fps));
                 next_frame_ns += frame_ns;
                 int64_t cur = monotonic_ns();
                 // Resync deadline if we fell more than 3 frames behind (e.g. pause or suspend).

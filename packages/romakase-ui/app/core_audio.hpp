@@ -25,6 +25,8 @@ public:
 
     void set_core_rate(double core_sample_rate);
     void set_muted(bool muted);
+    // Fill the buffer again at once if it runs empty.
+    void set_rebuffer(bool on) { rebuffer_ = on; }
     void set_fast_forward(bool ff);
     void flush();
     void play_ui_sfx(SfxKind kind);
@@ -63,6 +65,7 @@ private:
     size_t single_count_ = 0;
 
     // Lock-free SPSC ring buffer (cache-line separated indices)
+    bool rebuffer_ = false;
     float ring_[kRingFrames * 2] = {};
     alignas(64) std::atomic<uint32_t> write_pos_{0};
     alignas(64) std::atomic<uint32_t> read_pos_{0};

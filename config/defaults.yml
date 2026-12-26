@@ -103,6 +103,15 @@ systems:
   genesis:      { core: genesis_plus_gx,   shader: crt }
   segacd:       { core: genesis_plus_gx,   shader: crt }
   megacd:       { core: genesis_plus_gx,   shader: crt }
+  # Only the H700 image has this core.
+  dreamcast:
+    core: flycast
+    shader: sharp
+    scaling: fit
+    aspect: "4:3"
+    core_options:
+      # The player runs one frame for each refresh of the display.
+      reicast_vblank_pacing: enabled
 
   # NEC
   pcengine:     { core: mednafen_pce_fast, shader: crt }

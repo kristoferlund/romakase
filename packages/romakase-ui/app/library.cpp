@@ -174,6 +174,18 @@ std::vector<SystemLibrary> scan_library(const Paths& paths, const UserState& sta
         std::vector<fs::path> raw_files;
         bool has_cue_or_m3u = false;
 
+        if (def.id == "dreamcast") {
+            // Only the H700 image has the core.
+            const char* core_dir = std::getenv("ROMAKASE_CORE_DIR");
+            if (!fs::exists(fs::path(core_dir ? core_dir : "/usr/lib/libretro") / "flycast_libretro.so", ec)) continue;
+            // A GDI game has many files, so it often has a folder of its own.
+            for (const auto& dir : fs::directory_iterator(sys_dir, ec)) {
+                if (!dir.is_directory(ec) || dir.path().filename().string().starts_with('.')) continue;
+                for (const auto& entry : fs::directory_iterator(dir.path(), ec)) {
+                    if (to_lower(entry.path().extension().string()) == ".gdi" && entry.is_regular_file(ec)) raw_files.push_back(entry.path());
+                }
+            }
+        }
         for (const auto& entry : fs::directory_iterator(sys_dir, ec)) {
             if (!entry.is_regular_file(ec) && !entry.is_symlink(ec)) continue;
             fs::path p = entry.path();

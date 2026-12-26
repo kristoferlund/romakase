@@ -180,6 +180,16 @@ size_t CoreAudio::push_batch(const int16_t* interleaved_s16, size_t frames) {
     uint32_t w = w_start;
     const uint32_t max_w = r_cur + (kRingFrames - 64);
 
+    // The rate control needs many seconds to fill an empty buffer, with a gap every few milliseconds until then.
+    // One longer gap is better.
+    if (rebuffer_ && queued == 0 && !ff && !muted_.load(std::memory_order_relaxed)) {
+        for (; w - w_start < target_frames_; ++w) {
+            const uint32_t slot = (w & kRingMask) * 2u;
+            ring_[slot + 0] = ring_[slot + 1] = 0.0f;
+        }
+        drc_ema_ = 0.0;
+    }
+
     float hl0 = hist_l_[0], hl1 = hist_l_[1], hl2 = hist_l_[2], hl3 = hist_l_[3];
     float hr0 = hist_r_[0], hr1 = hist_r_[1], hr2 = hist_r_[2], hr3 = hist_r_[3];
     double fp = frac_pos_;

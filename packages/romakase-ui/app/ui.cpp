@@ -444,8 +444,8 @@ void RomakaseUi::build_menu_rows() {
         if (!scope_has_love_games()) {
             picture = {Kind::Shader, Kind::Scaling, Kind::Aspect};
             play.insert(play.end(), {Kind::Autosave, Kind::Rewind});
-            // Run-ahead needs a software core. The N64 core draws with the GPU.
-            if (current_scope_name() != "n64") play.push_back(Kind::Runahead);
+            // Run-ahead needs a software core. The N64 and Dreamcast cores draw with the GPU.
+            if (current_scope_name() != "n64" && current_scope_name() != "dreamcast") play.push_back(Kind::Runahead);
         }
         picture.push_back(Kind::ShowFps);
         menu_groups_ = {{"Colours", {Kind::Scheme}},

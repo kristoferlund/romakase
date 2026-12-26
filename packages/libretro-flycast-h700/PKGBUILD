@@ -1,0 +1,22 @@
+# Sega Dreamcast core: Flycast, made faster for the Cortex-A53 and the Mali-G31 of the Allwinner H700.
+# GitHub Actions builds each release of the fork. The complete source is in the same release.
+
+pkgname=libretro-flycast-h700
+pkgver=1.0
+pkgrel=1
+pkgdesc="Sega Dreamcast libretro core for the Allwinner H700"
+arch=('aarch64')
+url="https://github.com/kristoferlund/flycast-h700"
+license=('GPL-2.0-only')
+groups=('libretro')
+depends=('glibc' 'libgcc' 'libgomp' 'libstdc++' 'libretro-core-info')
+provides=('libretro-flycast')
+conflicts=('libretro-flycast')
+options=('!strip' '!debug')
+source=("${url}/releases/download/h700-${pkgver}/flycast-h700-${pkgver}-aarch64.tar.gz")
+sha256sums=('f940443e826ce4ef7071e5cfcbee50b81a5fbd102502be28f512414684acfcc2')
+
+package() {
+  install -Dm 644 flycast_libretro.so -t "${pkgdir}/usr/lib/libretro/"
+  install -Dm 644 LICENSE -t "${pkgdir}/usr/share/licenses/${pkgname}/"
+}

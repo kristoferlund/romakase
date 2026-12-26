@@ -154,6 +154,7 @@ stage_repo() {
       build_as_builder libretro-dosbox-pure
       build_as_builder libretro-vice-x64
       build_as_builder libretro-puae2021
+      build_as_builder libretro-flycast-h700
       chown -R "$HOST_UID:$HOST_GID" /src/out/h700/repo
     '
   echo "$BASE_IMG" >"$stamp"
